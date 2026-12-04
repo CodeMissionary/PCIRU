@@ -114,7 +114,7 @@ The historical stopping rule uses signed MIA AUC, while the supplemental privacy
 
 ### Impairment, repair and Fisher objectives
 
-For student logits $z_s$, frozen teacher logits $z_t$, class count $C$, and uniform distribution $u_c=1/C$, define $p_T(z)=\operatorname{softmax}(z/T)$. The implemented objectives are:
+For student logits $z_s$, frozen teacher logits $z_t$, class count $C$, and uniform distribution $u_c=1/C$, define $p_T(z)=\mathrm{softmax}(z/T)$. The implemented objectives are:
 
 $$
 \mathcal L_{\mathrm{imp}}=T_f^2 D_{\mathrm{KL}}(u\parallel p_{T_f}(z_s(\widetilde{x}_f))),\qquad T_f=5.
@@ -127,7 +127,7 @@ $$
 The diagonal Fisher approximation averages squared retain cross-entropy gradients over 10 minibatches. For each trainable anchor tensor $\theta_j$ with initial value $\theta_j^0$, the implemented regularizer is:
 
 $$
-\mathcal L_{\mathrm{anchor}}=\sum_j\operatorname{mean}\left[F_j\odot(\theta_j-\theta_j^0)^2\right].
+\mathcal L_{\mathrm{anchor}}=\sum_j\mathrm{mean}\left[F_j\odot(\theta_j-\theta_j^0)^2\right].
 $$
 
 On joint steps, $g_f=\nabla_\theta(\lambda_f\mathcal L_{\mathrm{imp}}+10^{-4}\mathcal L_{\mathrm{anchor}})$ and $g_r=\nabla_\theta\mathcal L_{\mathrm{rep}}$. If their inner product is negative, PCIRU projects only the impairment-side gradient:
