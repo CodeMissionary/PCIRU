@@ -16,6 +16,174 @@ PCIRU is a parameter-efficient patient-level unlearning method for sleep-audio c
 | Gradient conflicts before / after PCGrad | **62.17% / 0.00%** |
 | Trainable prediction-model parameters | **17,424 / 2,161,939 (0.8059%)** |
 
+## Experimental setup and hyperparameters
+
+The settings below describe the audited six-request PCIRU configuration and the E01–E06 experiments. Training settings are taken from the implementation, historical run logs and supplemental experiment configurations, rather than generic launcher defaults.
+
+### Model architecture and feature processing
+
+| Hyperparameter | Value |
+|---|---|
+| Dataset | PSG-Audio |
+| Task | Binary sleep-audio classification |
+| Backbone | E-Branchformer |
+| Input features | 240-dimensional Fbank features |
+| Encoder blocks | 6 |
+| Encoder dimension | 128 |
+| Attention heads | 4 |
+| Feed-forward / cgMLP hidden dimension | 256 / 256 |
+| cgMLP convolution kernel | 31 |
+| Encoder / positional dropout | 0.1 / 0.1 |
+| Attention dropout | 0.0 |
+| Cache temporal stride | 1 |
+| Maximum cached frames | 0 (no truncation) |
+| Hardware | NVIDIA RTX 3090 |
+
+### Original model training and full retraining
+
+| Hyperparameter | Value |
+|---|---|
+| Random seed | 42 |
+| Pretraining epochs | 10 |
+| Meta-training epochs | 15 |
+| Training / evaluation batch size | 16 / 16 |
+| Pretraining optimizer | Adam |
+| Pretraining learning rate | 1e-4 |
+| Pretraining LR scheduler | ReduceLROnPlateau (validation loss, factor 0.5, patience 5) |
+| Meta-training inner adapter optimizer | Adam, LR 1e-4 |
+| Meta-training outer adapter update rate | 1e-5 |
+| Meta-training body optimizer | AdamW, LR 1e-5, weight decay 1e-4 |
+| Body LR scheduler | CosineAnnealingLR (T_max = 15) |
+| Supervised objective | Weighted focal loss, gamma = 1, class weights (0.5, 0.5) |
+| Explicit label smoothing in supervised loss calls | 0.05 |
+| Gradient clipping norm (pretraining) | 1.0 |
+| Meta-learning support / query sample cap per patient | 32 / 64 |
+| Forget / retain support patients per episode | 1 / 1 |
+| Forget / retain query patients per episode | 2 / 2 |
+| CMVN | Enabled in training recipe |
+| Original augmentation switch | Off |
+| Original label-smoothing switch | Off; explicit 0.05 loss arguments remain active |
+| Retrain augmentation / label-smoothing switches | On / On |
+| Retrain augmentation parameters | Gaussian noise std 0.01; time/frequency mask ratios 0.08 / 0.08 |
+| Original checkpoint used for unlearning | Historical pretraining best checkpoint |
+| Retrain endpoint in E01–E06 comparisons | Meta Last |
+
+### PCIRU unlearning configuration
+
+| Hyperparameter | Value |
+|---|---|
+| Random seed | 42 |
+| Optimizer | Adam |
+| Learning rate | 2e-5 |
+| Maximum training epochs | 150 |
+| Training / evaluation batch size | 2 / 16 |
+| LR schedule | Fixed learning rate |
+| LoRA rank / alpha / dropout | 8 / 16 / 0.05 |
+| LoRA scaling | alpha / rank = 2 |
+| LoRA injection | Q, K, V, output projections in final two encoder blocks; classifier |
+| Number of LoRA linear modules | 9 |
+| Trainable parameters | 17,424 |
+| Predictive-model parameters | 2,161,939 |
+| Trainable ratio | 0.8059% |
+| Backbone, original adapters, auxiliary projection head | Frozen |
+| Impairment weight | 1.0 |
+| Impairment temperature | 5.0 |
+| Repair cross-entropy weight | 0.5 |
+| Repair distillation weight | 1.0 |
+| Distillation temperature | 2.0 |
+| Fisher anchor weight | 1e-4 |
+| Fisher estimation | 10 retain minibatches |
+| NegGrad auxiliary weight | 0 |
+| Representation auxiliary loss weights | 0 / 0 (retain / forget) |
+| Forget augmentation | SpecAugment: 2 time masks (max width 20), 2 frequency masks (max width 10) |
+| Retain augmentation during repair | None |
+| Impair-only / joint impair-repair schedule | Alternating minibatch steps (k = 1) |
+| Warmup epochs / warmup k | 2 / 1 |
+| Forget passes per epoch | 1 |
+| Adaptive k | Disabled |
+| Gradient conflict projection | Enabled, asymmetric (repair gradient preserved) |
+| Gradient clipping norm | 1.0 |
+| Full evaluation interval | 2 epochs |
+| Retain accuracy floor | 0.80 |
+| Retain floor patience | 4 consecutive evaluation events |
+| Early-stop signed MIA AUC threshold | 0.52 (with retain accuracy at least 0.80) |
+| In-training evaluation / MIA / confidence sample caps | 1,000 / 1,000 / 1,000 |
+| Supplemental evaluation checkpoint | Last |
+
+The historical stopping rule uses signed MIA AUC, while the supplemental privacy audit reports both direction and absolute Gap. Realized epochs can differ across requests and sensitivity variants.
+
+### Impairment, repair and Fisher objectives
+
+For student logits $z_s$, frozen teacher logits $z_t$, class count $C$, and uniform distribution $u_c=1/C$, define $p_T(z)=\operatorname{softmax}(z/T)$. The implemented objectives are:
+
+$$
+\mathcal L_{\mathrm{imp}}=T_f^2 D_{\mathrm{KL}}(u\parallel p_{T_f}(z_s(\widetilde{x}_f))),\qquad T_f=5.
+$$
+
+$$
+\mathcal L_{\mathrm{rep}}=0.5\,\mathrm{CE}(z_s(x_r),y_r)+1.0\,T_d^2 D_{\mathrm{KL}}(p_{T_d}(z_t(x_r))\parallel p_{T_d}(z_s(x_r))),\qquad T_d=2.
+$$
+
+The diagonal Fisher approximation averages squared retain cross-entropy gradients over 10 minibatches. For each trainable anchor tensor $\theta_j$ with initial value $\theta_j^0$, the implemented regularizer is:
+
+$$
+\mathcal L_{\mathrm{anchor}}=\sum_j\operatorname{mean}\left[F_j\odot(\theta_j-\theta_j^0)^2\right].
+$$
+
+On joint steps, $g_f=\nabla_\theta(\lambda_f\mathcal L_{\mathrm{imp}}+10^{-4}\mathcal L_{\mathrm{anchor}})$ and $g_r=\nabla_\theta\mathcal L_{\mathrm{rep}}$. If their inner product is negative, PCIRU projects only the impairment-side gradient:
+
+$$
+\widehat g_f=g_f-\frac{g_f^\top g_r}{\lVert g_r\rVert_2^2+10^{-12}}g_r.
+$$
+
+Otherwise $\widehat g_f=g_f$. The joint update uses $\widehat g_f+g_r$, followed by gradient clipping and Adam. Impair-only steps use the impairment and anchor objectives without repair.
+
+### Baseline training budgets
+
+| Method | Updated parameters | Optimizer / LR | Maximum epochs |
+|---|---|---|---:|
+| Original | None for deletion | — | 0 |
+| FineTune | LoRA | Adam / 2e-5 | 20 |
+| NegGrad | LoRA | Adam / 2e-5 | 150 |
+| Uniform-KL | LoRA | Adam / 2e-5 | 150 |
+| SCRUB (historical aligned endpoint) | Full model | Adam / 5e-6 (historical launcher default) | 20 |
+| BadTeacher-Full | Full model | Adam / 2e-6 | 150 |
+| Retrain-Full | Full retraining | Original training-stage optimizers | 10 + 15 |
+| PCIRU | LoRA | Adam / 2e-5 | 150 |
+
+FineTune, NegGrad and Uniform-KL use retain CE, negative forget CE, and uniform-target KL (T=5), respectively. The historical aligned SCRUB configuration uses T=4, KL weight 1, retain CE weight 2, forget weight 0.05 and matched forget/retain minibatch counts; its exact LR override is not recorded in the selected run log. The supplied official-style SCRUB launcher has a different default profile. BadTeacher uses T=4, forget weight 0.1, retain KD weight 1, retain CE weight 0, and a frozen randomly initialized teacher (seed 123). These are native training budgets, not equal optimizer-step budgets.
+
+### Weight sensitivity and diagnostic settings (E03/E04/E06)
+
+| Variant | Impair weight | Repair CE weight | Repair KD weight | Requests |
+|---|---:|---:|---:|---:|
+| A | 0.25 | 0.5 | 1.0 | 6 |
+| B | 0.50 | 0.5 | 1.0 | 6 |
+| C | 0.75 | 0.5 | 1.0 | 3 |
+| D (default) | 1.00 | 0.5 | 1.0 | 6 |
+| E | 1.00 | 1.0 | 2.0 | 3 |
+
+All variants retain the Fisher weight of 1e-4, the original stopping rule and a maximum of 150 epochs. E04 compares Full, NoPCGrad and NoFisher-L2 at seed 42, sampling joint-step gradients every 20 global steps. NoFisher-L2 uses the ordinary unweighted anchor with the same coefficient.
+
+### Supplemental attack settings (E01/E02/E05)
+
+| Hyperparameter | Value |
+|---|---|
+| Deletion requests | 6 |
+| Matched recording counts | 1, 5, 10, 20, 50, maximum matched |
+| Aggregations | Mean, median, maximum |
+| Matching repeats | 20 |
+| E01 sampling seed | 20260724 |
+| Reference models | 6 (3 complementary pairs) |
+| Reference-model seeds | 20261203, 20261204, 20261205 (shared within each pair) |
+| Reference-model training epochs / batch size | 10 pretraining + 15 meta-training / 16 |
+| Reference-model augmentation switch | Off |
+| Reference-model endpoint | Meta Last |
+| Attack classifier | StandardScaler + logistic regression |
+| Logistic regression C / max_iter / seed | 0.1 / 1,000 / 42 |
+| Validation anchor cap | 1,000 recordings |
+| Attack protocols | Raw and OUT-centered |
+
 ## Experimental results (E01–E06)
 
 The additional experiments use six fixed deletion requests from the original nine-request study. E03 and E06 use disjoint three-request subsets; E04 uses the E03 subset. Endpoint comparisons use the historical Original base and fixed final method checkpoints, with all Forget and Test examples and a deterministic 1,000-example Retain subset per request. The Cache S4 split contains 162 / 8 / 24 patient-disjoint train / validation / test patients (70,084 / 3,957 / 10,436 cached records).
@@ -486,7 +654,8 @@ mkdir -p log1
 CUDA_VISIBLE_DEVICES=0 python train2_fixed.py \
   --class-num 2 --num-lays 6 --pretrain-epochs 10 --epochs 15 \
   --train-batch-size 16 --eval-batch-size 16 --cache-root "$DATA_ROOT" \
-  --run-name original --log-dir log1 --run-threshold-search 0
+  --run-name original --log-dir log1 --run-threshold-search 0 \
+  --use-cmvn 1 --use-augment 0 --use-label-smoothing 0 --seed 42
 ```
 
 Choose a locally verified base checkpoint from that run, set `BASE_MODEL_PATH` accordingly, and choose the target by zero-based sorted patient-directory index. The indices below are the historical six-request audit indices; confirm your local mapping before using them.
