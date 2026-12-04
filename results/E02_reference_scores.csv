@@ -1,0 +1,16 @@
+attack,method,mean_in_score,mean_abs_to_retrain,n_requests
+feature_only,Original,0.4684974758,0.1142165107,6
+feature_only,FineTune-LoRA,0.2890675637,0.2750746757,6
+feature_only,SCRUB+R-Full,0.1501492839,0.2888625801,6
+feature_only,Retrain-Full,0.4390118639,0,6
+feature_only,PCIRU,0.7851539153,0.3461420514,6
+joint,Original,0.1828364983,0.07545502646,6
+joint,FineTune-LoRA,0.2416732202,0.1333161239,6
+joint,SCRUB+R-Full,0.1749271105,0.1438978041,6
+joint,Retrain-Full,0.1084927854,0,6
+joint,PCIRU,0.06901350449,0.1536280057,6
+loss_confidence,Original,0.1779085777,0.09416317411,6
+loss_confidence,FineTune-LoRA,0.2147314873,0.1056851281,6
+loss_confidence,SCRUB+R-Full,0.2549017413,0.2124715182,6
+loss_confidence,Retrain-Full,0.1090463592,0,6
+loss_confidence,PCIRU,0.02147508035,0.1102243904,6

@@ -1,0 +1,7 @@
+protocol,attack,shadow_auc,paired_concordance,n_patients,n_pairs,n_out
+out_centered,feature_only,0.5617283951,0.6666666667,6,3,18
+out_centered,joint,0.9444444444,1,6,3,18
+out_centered,loss_confidence,0.9722222222,1,6,3,18
+raw,feature_only,0.6481481481,0.7777777778,6,3,18
+raw,joint,0.8456790123,1,6,3,18
+raw,loss_confidence,0.8395061728,1,6,3,18

@@ -1,0 +1,4 @@
+attack,shadow_auc,paired_concordance,n_target_patients,n_shadow_pairs
+feature_only,0.5617283951,0.6666666667,6,3
+joint,0.9444444444,1,6,3
+loss_confidence,0.9722222222,1,6,3

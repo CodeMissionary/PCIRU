@@ -1,0 +1,15 @@
+PCIRU ICASSP 2027 E02/E03 supplementary experiments (Python 3.8)
+原工程只读；新增权重和日志在本目录。只针对后6个已定位的候选请求，非投稿表1复现。请勿根据这些结果挑选原投稿端点。
+
+E02: independent paired shadow/reference training. 3 pairs, 6 from-scratch models. Each pair has a common background of 132 patients; complementary inclusion of 15 of 30 audit patients (6 target, 24 randomly chosen disjoint calibration patients). 147 training patients each. Same seed and same training recipe within a pair; 10 pretrain + 15 meta, fixed meta_last. Training uses original train2_fixed.py; no initialization from original model. Recipe based on source and original logs, not a claim of identical historical settings. Target identity never used to fit attack classifier; target OUT references are allowed for same-patient calibration. Held-out shadow evaluation excludes the entire tested pair from classifier training and reference centering; classifiers fit on calibration patients only. For final fixed target-model evaluation, fit on all 3 pairs. Features are validation-centered, class-conditional loss/confidence and/or penultimate representation statistics. Feature-only branch does not use loss or confidence. Target IN scores are diagnostic, not calibrated probabilities of membership. Check held-out shadow AUC and paired concordance BEFORE interpreting target results. Only 6 target patients and 3 pairs, dependent scores, insufficient for low-FPR claims. Shadows use 147 vs 162 patients, architecture/recipe/endpoints may differ from target models. No formal unlearning guarantee.
+
+E03: from existing base, original unlearning script copied to a new result directory and patched in exactly 3 places: open impairment weight, isolate best/last checkpoint save paths. Other historical training behavior retained, including early stopping, signed-MIA threshold, 150 maximum epochs, original actual uniform_kl direction (uniform||student), T_forget=5, repair CE=.5 and KD=1, Fisher and PCGrad on. Thus sensitivity to implemented weights, NOT reimplementation of the equations. E doubles both repair terms. Report fixed last endpoint, realized epochs, all variants and historical last separately. Different realized budgets possible. Smoke runs 2 epochs only, not scientific results. Pilot uses 33,104,125 predetermined, no selection by new metrics. all6 reruns same design for all six. Do not use tuned weights as original PCIRU evidence.
+
+Commands:
+conda activate mzkenv
+GPU_ID=0 bash run.sh ref-train 0 1 2
+GPU_ID=1 bash run.sh sens-smoke
+GPU_ID=1 bash run.sh sens-pilot
+GPU_ID=0 bash run.sh ref-score
+
+ref-train saves separate internal logs at reference_work/pair*/attempt*/train.log, weights and symlinked cache views (no audio duplication). Completed references skipped on rerun; incomplete attempts kept. Do not run duplicate pair jobs concurrently. sens-pilot logs: results/sens-pilot_*/idx*/train.log. Use only completed results. Do not tar weights or dataset symlinks for upload; upload top-level result CSV/JSON after checking sensitive paths. For reference errors send tail of internal train.log. For sensitivity errors send tail of variant train.log. No direct server execution was done by assistant.

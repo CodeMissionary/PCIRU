@@ -1,0 +1,15 @@
+# Dependency list, not an exact historical lockfile.
+# Install a CUDA-compatible matching PyTorch/torchaudio pair first.
+torch
+torchaudio
+numpy<2
+pandas
+scikit-learn
+matplotlib
+seaborn
+h5py
+tqdm
+tensorboard
+s3prl
+typeguard<3
+torch-complex

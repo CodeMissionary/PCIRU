@@ -1,0 +1,6 @@
+method,mean_in_score,mean_signed_difference_to_retrain,mean_absolute_difference_to_retrain,pairwise_higher_than_retrain,n_requests
+Original,0.6390656471,0.2367619606,0.2367619606,1,6
+FineTune-LoRA,0.1412814036,-0.2610222829,0.31048545,0.1666666667,6
+SCRUB+R-Full,0.3697958219,-0.03250786466,0.3416767833,0.5,6
+Retrain-Full,0.4023036865,0,0,0.5,6
+PCIRU,0.4563962118,0.0540925253,0.1329697221,0.8333333333,6
